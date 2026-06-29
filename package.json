@@ -1,0 +1,215 @@
+{
+  "name": "vscode-math-comments",
+  "displayName": "Math in Comments",
+  "description": "Render LaTeX math embedded in code comments on hover, using a local TeX engine.",
+  "version": "0.1.0",
+  "publisher": "appulsauce",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Visualization",
+    "Other"
+  ],
+  "keywords": [
+    "latex",
+    "math",
+    "tex",
+    "comments",
+    "hover"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "mathComments.clearCache",
+        "title": "Math in Comments: Clear Render Cache"
+      },
+      {
+        "command": "mathComments.checkToolchain",
+        "title": "Math in Comments: Check TeX Toolchain"
+      },
+      {
+        "command": "mathComments.showLog",
+        "title": "Math in Comments: Show Log"
+      }
+    ],
+    "configuration": {
+      "title": "Math in Comments",
+      "properties": {
+        "mathComments.enable": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Enable hover rendering of LaTeX math inside code comments."
+        },
+        "mathComments.languages": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "javascript",
+            "javascriptreact",
+            "typescript",
+            "typescriptreact",
+            "python",
+            "c",
+            "cpp",
+            "csharp",
+            "java",
+            "go",
+            "rust",
+            "php",
+            "ruby",
+            "shellscript",
+            "swift",
+            "kotlin",
+            "scala",
+            "lua",
+            "perl",
+            "r",
+            "julia",
+            "haskell",
+            "dart",
+            "objective-c",
+            "objective-cpp",
+            "fsharp",
+            "groovy",
+            "yaml",
+            "toml"
+          ],
+          "markdownDescription": "Language identifiers the math hover is active for. Extend this list to enable additional file types. See VS Code's language identifiers for valid values."
+        },
+        "mathComments.enableForAllLanguages": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Activate the math hover for **every** language, ignoring `#mathComments.languages#`. Comment delimiters fall back to `//`, `/* */`, and `#` for unknown languages."
+        },
+        "mathComments.commentDelimiters": {
+          "type": "object",
+          "default": {},
+          "markdownDescription": "Override or add comment delimiters per language id. Each value is `{ \"line\": [\"//\"], \"block\": [[\"/*\", \"*/\"]], \"strings\": [\"\\\"\", \"'\"] }`. Merged over the built-in table.",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "line": { "type": "array", "items": { "type": "string" } },
+              "block": {
+                "type": "array",
+                "items": { "type": "array", "items": { "type": "string" }, "minItems": 2, "maxItems": 2 }
+              },
+              "strings": { "type": "array", "items": { "type": "string" } }
+            }
+          }
+        },
+        "mathComments.render.engine": {
+          "type": "string",
+          "enum": [
+            "latex",
+            "pdflatex",
+            "lualatex",
+            "xelatex",
+            "custom"
+          ],
+          "default": "latex",
+          "markdownDescription": "TeX engine used to compile the math snippet. `latex` goes via DVI → SVG with dvisvgm (fast, crisp, no Ghostscript) and is the recommended default. `pdflatex`/`lualatex`/`xelatex` go via PDF, which for SVG output requires dvisvgm to be backed by `mutool` or Ghostscript < 10.01. Select `custom` to fully control the build with `#mathComments.render.recipe#`."
+        },
+        "mathComments.render.recipe": {
+          "type": "array",
+          "default": [],
+          "markdownDescription": "Custom build recipe: an ordered list of command steps run in the temp directory. Used only when `#mathComments.render.engine#` is `custom` (otherwise a built-in recipe is derived from the engine). Placeholders: `${tex}` (source filename), `${jobname}`, `${dir}`, `${pdf}`, `${dvi}`, `${svg}` (target). Example step: `{ \"command\": \"lualatex\", \"args\": [\"-interaction=nonstopmode\", \"-halt-on-error\", \"${tex}\"] }`.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "command": { "type": "string" },
+              "args": { "type": "array", "items": { "type": "string" } }
+            },
+            "required": ["command"]
+          }
+        },
+        "mathComments.render.packages": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": [
+            "amsmath",
+            "amssymb",
+            "amsfonts"
+          ],
+          "markdownDescription": "LaTeX packages loaded via `\\usepackage` in the rendering preamble. Add packages here when a snippet uses symbols that aren't available by default."
+        },
+        "mathComments.render.preamble": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": [],
+          "markdownDescription": "Extra raw preamble lines inserted after the package imports (e.g. `\\newcommand`, `\\DeclareMathOperator`, custom macros)."
+        },
+        "mathComments.render.documentClassOptions": {
+          "type": "string",
+          "default": "border=2pt,varwidth",
+          "markdownDescription": "Options passed to the `standalone` document class. `border` controls padding; `varwidth` allows multi-line display math."
+        },
+        "mathComments.render.foreground": {
+          "type": "string",
+          "default": "auto",
+          "markdownDescription": "Glyph color. `auto` picks a readable color from the active theme (light glyphs on dark themes). Otherwise a hex color like `#cccccc`."
+        },
+        "mathComments.render.scale": {
+          "type": "number",
+          "default": 1.6,
+          "minimum": 0.5,
+          "maximum": 6,
+          "markdownDescription": "Scale factor applied to the rendered output (higher = larger math in the hover)."
+        },
+        "mathComments.render.format": {
+          "type": "string",
+          "enum": ["svg", "png"],
+          "default": "svg",
+          "markdownDescription": "Output format embedded in the hover. `svg` is vector (recommended); `png` rasterizes via Ghostscript for environments where SVG does not render."
+        },
+        "mathComments.render.timeoutMs": {
+          "type": "number",
+          "default": 8000,
+          "markdownDescription": "Maximum time (ms) allowed for a single compilation before it is aborted."
+        },
+        "mathComments.cache.enabled": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Cache rendered output on disk keyed by snippet + recipe, so repeated hovers are instant."
+        },
+        "mathComments.cache.directory": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Directory for the render cache. Empty uses the extension's global storage directory."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "prepare": "husky",
+    "vscode:prepublish": "pnpm run build",
+    "build": "node esbuild.js --production",
+    "watch": "node esbuild.js --watch",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src --max-warnings=0",
+    "test:unit": "node --test --import tsx test/unit/*.test.ts",
+    "package": "vsce package --no-dependencies"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/vscode": "^1.85.0",
+    "@typescript-eslint/eslint-plugin": "^8.18.0",
+    "@typescript-eslint/parser": "^8.18.0",
+    "@vscode/vsce": "^3.2.0",
+    "esbuild": "^0.24.0",
+    "eslint": "^9.17.0",
+    "eslint-plugin-security": "^3.0.1",
+    "eslint-plugin-sonarjs": "^3.0.1",
+    "eslint-plugin-unicorn": "^56.0.1",
+    "husky": "^9.1.7",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}
