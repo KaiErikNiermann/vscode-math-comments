@@ -144,11 +144,22 @@
           ],
           "markdownDescription": "LaTeX packages loaded via `\\usepackage` in the rendering preamble. Add packages here when a snippet uses symbols that aren't available by default."
         },
+        "mathComments.render.mathFont": {
+          "type": "string",
+          "default": "default",
+          "markdownDescription": "Math font for rendered snippets. Use a preset — `default` (Computer Modern), `eulervm`, `eulervm-digits`, `mathpazo`, `mathptmx`, `fourier`, `kpfonts`, `lmodern`, `newtxmath`, `newpxmath`, `libertinus`, `concrete` — or the name of any single-package math font installed in your TeX distribution (loaded as `\\usepackage{<name>}`). Fonts needing options or multiple packages can instead be set up via `#mathComments.render.preamble#`.",
+          "examples": [
+            "default",
+            "eulervm",
+            "mathpazo",
+            "newtxmath"
+          ]
+        },
         "mathComments.render.preamble": {
           "type": "array",
           "items": { "type": "string" },
           "default": [],
-          "markdownDescription": "Extra raw preamble lines inserted after the package imports (e.g. `\\newcommand`, `\\DeclareMathOperator`, custom macros)."
+          "markdownDescription": "Extra raw preamble lines inserted after the package imports and math font (e.g. `\\newcommand`, `\\DeclareMathOperator`, custom macros)."
         },
         "mathComments.render.documentClassOptions": {
           "type": "string",

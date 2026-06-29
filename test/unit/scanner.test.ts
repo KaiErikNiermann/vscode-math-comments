@@ -2,9 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { extractComments } from "../../src/comments/commentExtractor.js";
 import { getCommentSyntax } from "../../src/comments/languageComments.js";
-import { scanTexSpans, spanAt } from "../../src/tex/texScanner.js";
+import { scanTexSpans, spanAt, type TexSpan } from "../../src/tex/texScanner.js";
 
-function spansFor(source: string, languageId: string) {
+function spansFor(source: string, languageId: string): TexSpan[] {
   const syntax = getCommentSyntax(languageId, {});
   return scanTexSpans(extractComments(source, syntax));
 }
@@ -22,7 +22,7 @@ test("$$ display in a block comment is detected", () => {
   const spans = spansFor(src, "typescript");
   assert.equal(spans.length, 1);
   assert.equal(spans[0]?.display, true);
-  assert.equal(spans[0]?.tex, "e^{i\\pi}+1=0");
+  assert.equal(spans[0]?.tex, String.raw`e^{i\pi}+1=0`);
 });
 
 test("stray $$ in two separate comments never pair across the file", () => {
@@ -31,8 +31,8 @@ test("stray $$ in two separate comments never pair across the file", () => {
   assert.equal(spans.length, 0, "delimiters must only pair within a single comment region");
 });
 
-test("multi-line \\[ \\] across consecutive // lines is coalesced", () => {
-  const src = ["// \\[", "//   E = mc^2", "// \\]", "code();"].join("\n");
+test(String.raw`multi-line \[ \] across consecutive // lines is coalesced`, () => {
+  const src = [String.raw`// \[`, "//   E = mc^2", String.raw`// \]`, "code();"].join("\n");
   const spans = spansFor(src, "typescript");
   assert.equal(spans.length, 1);
   assert.equal(spans[0]?.display, true);
@@ -45,7 +45,7 @@ test("$ inside a string literal is not treated as a comment", () => {
   assert.equal(spans.length, 0);
 });
 
-test("escaped \\$ is not a delimiter", () => {
+test(String.raw`escaped \$ is not a delimiter`, () => {
   const src = "// price \\$5 and \\$10, no math\n";
   const spans = spansFor(src, "typescript");
   assert.equal(spans.length, 0);
@@ -60,10 +60,10 @@ test("inline $ math may not span lines (currency across lines ignored)", () => {
 });
 
 test("python docstring triple-quote is treated as a comment region", () => {
-  const src = ['def f():', '    """Returns $\\alpha$ scaled."""', "    return 1"].join("\n");
+  const src = ['def f():', String.raw`    """Returns $\alpha$ scaled."""`, "    return 1"].join("\n");
   const spans = spansFor(src, "python");
   assert.equal(spans.length, 1);
-  assert.equal(spans[0]?.tex, "\\alpha");
+  assert.equal(spans[0]?.tex, String.raw`\alpha`);
 });
 
 test("spanAt finds the containing span by offset", () => {
@@ -77,7 +77,7 @@ test("spanAt finds the containing span by offset", () => {
 });
 
 test("block comment JSDoc gutter is stripped from multi-line display math", () => {
-  const src = ["/**", " * \\[", " *   a = b", " * \\]", " */"].join("\n");
+  const src = ["/**", String.raw` * \[`, " *   a = b", String.raw` * \]`, " */"].join("\n");
   const spans = spansFor(src, "javascript");
   assert.equal(spans.length, 1);
   assert.equal(spans[0]?.tex, "a = b");

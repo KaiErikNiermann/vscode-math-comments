@@ -23,6 +23,7 @@ export interface MathCommentsConfig {
   readonly engine: Engine;
   readonly recipe: readonly RecipeStep[];
   readonly packages: readonly string[];
+  readonly mathFont: string;
   readonly preamble: readonly string[];
   readonly documentClassOptions: string;
   readonly foreground: string;
@@ -61,6 +62,7 @@ export function readConfig(): MathCommentsConfig {
     engine: cfg.get<Engine>("render.engine", "latex"),
     recipe: readRecipe(cfg.get<unknown>("render.recipe", [])),
     packages: cfg.get<readonly string[]>("render.packages", []),
+    mathFont: cfg.get<string>("render.mathFont", "default"),
     preamble: cfg.get<readonly string[]>("render.preamble", []),
     documentClassOptions: cfg.get<string>("render.documentClassOptions", "border=2pt,varwidth"),
     foreground: cfg.get<string>("render.foreground", "auto"),

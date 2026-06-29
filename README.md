@@ -60,6 +60,7 @@ verify your setup.
 | `mathComments.render.engine` | `latex` | `latex` (DVI) · `pdflatex` · `lualatex` · `xelatex` · `custom`. |
 | `mathComments.render.recipe` | `[]` | Full custom build recipe (used when engine is `custom`). |
 | `mathComments.render.packages` | `amsmath, amssymb, amsfonts` | Extra `\usepackage`s. Add packages your snippets need. |
+| `mathComments.render.mathFont` | `default` | Math font preset (`eulervm`, `mathpazo`, `newtxmath`, …) or any single-package font name. |
 | `mathComments.render.preamble` | `[]` | Raw preamble lines (`\newcommand`, `\DeclareMathOperator`, …). |
 | `mathComments.render.documentClassOptions` | `border=2pt,varwidth` | Options for the `standalone` class. |
 | `mathComments.render.foreground` | `auto` | Glyph color; `auto` adapts to the theme, or a hex like `#cccccc`. |
@@ -75,6 +76,19 @@ If a snippet uses a symbol that isn't available by default, add the package:
 
 ```jsonc
 "mathComments.render.packages": ["amsmath", "amssymb", "amsfonts", "mathtools", "physics"]
+```
+
+### Math font
+
+Set `mathComments.render.mathFont` to change the typeface used for math.
+Presets: `eulervm`, `eulervm-digits`, `mathpazo`, `mathptmx`, `fourier`,
+`kpfonts`, `lmodern`, `newtxmath`, `newpxmath`, `libertinus`, `concrete`. Any
+other value is loaded as `\usepackage{<value>}`, so any single-package math
+font installed in your TeX distribution works. Fonts that need options or
+multiple packages can be set up via `mathComments.render.preamble` instead.
+
+```jsonc
+"mathComments.render.mathFont": "eulervm"
 ```
 
 ### Custom build recipe

@@ -34,6 +34,7 @@ export class LatexRenderer {
       c.engine,
       JSON.stringify(c.recipe),
       c.packages.join(","),
+      c.mathFont,
       c.preamble.join("\n"),
       c.documentClassOptions,
       String(c.scale),

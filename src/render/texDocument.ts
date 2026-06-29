@@ -1,4 +1,5 @@
 import type { MathCommentsConfig } from "../config.js";
+import { mathFontPreamble } from "./mathFonts.js";
 
 export interface RenderRequest {
   readonly tex: string;
@@ -21,11 +22,14 @@ function wrapMath(tex: string, display: boolean): string {
 export function buildTexDocument(request: RenderRequest, config: MathCommentsConfig): string {
   const packages = [...BASE_PACKAGES, ...config.packages];
   const usepackages = packages.map((p) => `\\usepackage{${p}}`).join("\n");
+  // Math font is loaded after the math packages (amsmath/amssymb) it overrides.
+  const fontPreamble = mathFontPreamble(config.mathFont).join("\n");
   const preamble = config.preamble.join("\n");
   const color = request.colorHex.replace(/^#/u, "").toUpperCase();
   return [
     `\\documentclass[${config.documentClassOptions}]{standalone}`,
     usepackages,
+    fontPreamble,
     preamble,
     `\\definecolor{mcfg}{HTML}{${color}}`,
     String.raw`\begin{document}`,
