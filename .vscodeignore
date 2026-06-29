@@ -12,3 +12,6 @@ tsconfig.json
 **/*.ts
 .husky/**
 .github/**
+examples/**
+pnpm-lock.yaml
+*.vsix

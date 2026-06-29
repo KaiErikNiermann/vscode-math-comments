@@ -5,6 +5,10 @@
   "version": "0.1.0",
   "publisher": "appulsauce",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/appulsauce/vscode-math-comments.git"
+  },
   "engines": {
     "vscode": "^1.85.0"
   },
@@ -195,7 +199,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint src --max-warnings=0",
     "test:unit": "node --test --import tsx test/unit/*.test.ts",
-    "package": "vsce package --no-dependencies"
+    "package": "vsce package --no-dependencies -o vscode-math-comments.vsix",
+    "install-local": "pnpm run package && \"${VSCODE_BIN:-code}\" --install-extension vscode-math-comments.vsix --force"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
