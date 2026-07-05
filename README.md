@@ -120,6 +120,25 @@ relevant setting. Full logs are in the **Math in Comments** output channel
 - `Math in Comments: Clear Render Cache`
 - `Math in Comments: Show Log`
 
+## Escaped strings (Python docstrings)
+
+Some languages express doc text as **string literals**, not comments, so
+backslashes must be doubled to satisfy the host language. In a Python docstring,
+`\cdot` triggers a Pylance *"unsupported escape sequence"* warning, so you write
+`\\cdot`:
+
+```python
+def net(q, p, d):
+    """Net revenue: $r = q \\cdot p \\cdot (1 - d)$."""
+```
+
+Inside escaped string literals the extension **un-escapes `\\` → `\`** before
+rendering (pairwise, left-to-right), so both Pylance and the renderer are happy.
+A genuine LaTeX line break, written `\\\\` in a docstring, correctly becomes
+`\\`. **Raw strings** (`r"""..."""`) are exempt — write LaTeX directly. This
+un-escaping applies *only* to string-literal docs; in real comments (`#`, `//`,
+`/* */`) backslashes stay literal, so a `\\` line break in a matrix is preserved.
+
 ## Limitations
 
 - Comment detection is delimiter-based, not a full parse. Nested block comments

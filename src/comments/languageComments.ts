@@ -9,6 +9,18 @@ export interface CommentSyntax {
   readonly line: readonly string[];
   readonly block: readonly (readonly [string, string])[];
   readonly strings: readonly string[];
+  /**
+   * Block-open tokens that are actually *escaped string literals* (e.g. Python
+   * docstrings `"""`/`'''`). Inside these, a backslash must be written doubled
+   * to satisfy the host language, so `\\` in the source is un-escaped to `\`
+   * before rendering. Real comments are never listed here.
+   */
+  readonly escapedStringOpens?: readonly string[];
+  /**
+   * Prefix letters that make an escaped-string literal *raw* (backslashes are
+   * literal, no un-escaping). For Python: `r`/`R` (also in `rb`, `fr`, …).
+   */
+  readonly rawPrefixChars?: readonly string[];
 }
 
 const C_LIKE: CommentSyntax = {
@@ -28,6 +40,9 @@ const PY: CommentSyntax = {
   // Triple-quoted strings double as docstrings; treat them as comment regions.
   block: [['"""', '"""'], ["'''", "'''"]],
   strings: ['"', "'"],
+  // Docstrings are escaped string literals: `\\cdot` in source means `\cdot`.
+  escapedStringOpens: ['"""', "'''"],
+  rawPrefixChars: ["r", "R"],
 };
 
 /**
@@ -74,7 +89,9 @@ const FALLBACK: CommentSyntax = {
 };
 
 function mergeOverride(base: CommentSyntax, override: CommentDelimiterOverride): CommentSyntax {
+  // Preserve escape metadata from the base; overrides only touch delimiters.
   return {
+    ...base,
     line: override.line ?? base.line,
     block: override.block ?? base.block,
     strings: override.strings ?? base.strings,

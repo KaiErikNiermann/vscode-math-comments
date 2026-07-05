@@ -5,10 +5,19 @@ import type { CommentSyntax } from "./languageComments.js";
  * character offsets into the original text. `start`/`end` bound the content
  * *between* the comment delimiters (delimiters excluded).
  */
+/** How backslashes in a region's text should be interpreted before rendering. */
+export type EscapePolicy = "none" | "backslash";
+
 export interface CommentRegion {
   readonly start: number;
   readonly end: number;
   readonly text: string;
+  /**
+   * `backslash` for escaped string literals (Python docstrings), where source
+   * `\\` means a single `\`; `none` for real comments, where backslashes are
+   * already literal (and `\\` is a genuine LaTeX line break).
+   */
+  readonly escape: EscapePolicy;
 }
 
 interface Match {
@@ -17,6 +26,7 @@ interface Match {
   readonly close?: string;
   readonly quote?: string;
   readonly token?: string;
+  readonly open?: string;
 }
 
 /** Longest-match the comment/string token starting at `i`, or null for code. */
@@ -29,7 +39,7 @@ function matchAt(text: string, i: number, syntax: CommentSyntax): Match | null {
   };
   for (const [open, close] of syntax.block) {
     if (open.length > 0 && text.startsWith(open, i)) {
-      consider({ kind: "block", length: open.length, close });
+      consider({ kind: "block", length: open.length, close, open });
     }
   }
   for (const token of syntax.line) {
@@ -68,6 +78,44 @@ function coalesceLineComments(text: string, firstEnd: number, token: string): nu
     end = lineEnd;
   }
   return end;
+}
+
+const STRING_PREFIX_CHARS = new Set(["r", "R", "b", "B", "f", "F", "u", "U"]);
+const IDENT_CHAR = /\w/u;
+
+/**
+ * Whether the escaped string opening at `openStart` carries a raw prefix
+ * (e.g. `r"""`), which makes backslashes literal. Looks back over up to two
+ * string-prefix letters that are not part of a larger identifier.
+ */
+function hasRawPrefix(text: string, openStart: number, rawChars: readonly string[]): boolean {
+  let j = openStart - 1;
+  let prefix = "";
+  while (j >= 0 && prefix.length < 2) {
+    const ch = text[j] ?? "";
+    if (!STRING_PREFIX_CHARS.has(ch)) {
+      break;
+    }
+    prefix = ch + prefix;
+    j -= 1;
+  }
+  if (prefix.length === 0) {
+    return false;
+  }
+  const before = text[j];
+  if (before !== undefined && IDENT_CHAR.test(before)) {
+    return false; // part of a larger identifier, not a string prefix
+  }
+  return [...prefix].some((c) => rawChars.includes(c));
+}
+
+/** Resolve the escape policy for a block region given its opening token. */
+function blockEscapePolicy(text: string, openStart: number, open: string, syntax: CommentSyntax): EscapePolicy {
+  if (!syntax.escapedStringOpens?.includes(open)) {
+    return "none";
+  }
+  const rawChars = syntax.rawPrefixChars ?? [];
+  return hasRawPrefix(text, openStart, rawChars) ? "none" : "backslash";
 }
 
 /** Advance past a string literal starting after its opening quote. */
@@ -113,7 +161,7 @@ export function extractComments(text: string, syntax: CommentSyntax): CommentReg
         firstEnd = text.length;
       }
       const end = coalesceLineComments(text, firstEnd, match.token ?? "");
-      regions.push({ start: contentStart, end, text: text.slice(contentStart, end) });
+      regions.push({ start: contentStart, end, text: text.slice(contentStart, end), escape: "none" });
       i = end;
       continue;
     }
@@ -122,7 +170,8 @@ export function extractComments(text: string, syntax: CommentSyntax): CommentReg
     const contentStart = i + match.length;
     const closeAt = close.length > 0 ? text.indexOf(close, contentStart) : -1;
     const contentEnd = closeAt === -1 ? text.length : closeAt;
-    regions.push({ start: contentStart, end: contentEnd, text: text.slice(contentStart, contentEnd) });
+    const escape = blockEscapePolicy(text, i, match.open ?? "", syntax);
+    regions.push({ start: contentStart, end: contentEnd, text: text.slice(contentStart, contentEnd), escape });
     i = closeAt === -1 ? text.length : closeAt + close.length;
   }
   return regions;

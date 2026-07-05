@@ -99,13 +99,53 @@ export function sanitizeSnippet(raw: string): string {
     .trim();
 }
 
+/** Text to scan, with a map from each scanned index back to a source offset. */
+interface Decoded {
+  readonly text: string;
+  /** `map[k]` = offset (within the region) of scanned char `k`; `map[len]` = region length. */
+  readonly map: readonly number[];
+}
+
+/**
+ * Collapse escaped backslashes (`\\` → `\`) as a host-language string literal
+ * would, keeping a source-offset map so spans still point at the original text.
+ * Pairwise and left-to-right, so `\\\\` → `\\` (a real LaTeX line break the user
+ * had to quadruple to satisfy the host language).
+ */
+function decodeBackslashes(source: string): Decoded {
+  const out: string[] = [];
+  const map: number[] = [];
+  let i = 0;
+  while (i < source.length) {
+    map.push(i);
+    if (source[i] === "\\" && source[i + 1] === "\\") {
+      out.push("\\");
+      i += 2;
+    } else {
+      out.push(source[i] ?? "");
+      i += 1;
+    }
+  }
+  map.push(source.length);
+  return { text: out.join(""), map };
+}
+
+function identityDecode(source: string): Decoded {
+  const map = Array.from({ length: source.length + 1 }, (_v, k) => k);
+  return { text: source, map };
+}
+
 /**
  * Find all math spans inside a single comment region. Delimiters pair only
  * within this region, so a stray `$$` here can never match one in another
- * comment. Unmatched openers are skipped, not propagated.
+ * comment. Unmatched openers are skipped, not propagated. For escaped string
+ * regions (Python docstrings) source `\\` is un-escaped to `\` before matching.
  */
 function scanRegion(region: CommentRegion, out: TexSpan[]): void {
-  const text = region.text;
+  const decoded = region.escape === "backslash" ? decodeBackslashes(region.text) : identityDecode(region.text);
+  const text = decoded.text;
+  const map = decoded.map;
+  const src = (k: number): number => region.start + (map[k] ?? region.text.length);
   const n = text.length;
   let j = 0;
   while (j < n) {
@@ -120,21 +160,21 @@ function scanRegion(region: CommentRegion, out: TexSpan[]): void {
       j += opener.openLen;
       continue;
     }
-    const raw = text.slice(innerStart, closeAt);
-    if (opener.singleLine && raw.includes("\n")) {
+    const inner = text.slice(innerStart, closeAt);
+    if (opener.singleLine && inner.includes("\n")) {
       // Inline math that spans lines is almost always a false match (e.g. two
       // currency `$` signs across lines) — skip this opener and continue.
       j += opener.openLen;
       continue;
     }
-    const tex = sanitizeSnippet(raw);
+    const tex = sanitizeSnippet(inner);
     if (tex.length > 0) {
       out.push({
-        start: region.start + j,
-        end: region.start + closeAt + opener.close.length,
+        start: src(j),
+        end: src(closeAt + opener.close.length),
         display: opener.display,
         tex,
-        raw,
+        raw: region.text.slice(map[innerStart] ?? 0, map[closeAt] ?? region.text.length),
       });
     }
     j = closeAt + opener.close.length;

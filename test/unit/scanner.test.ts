@@ -76,6 +76,48 @@ test("spanAt finds the containing span by offset", () => {
   assert.equal(spanAt(spans, span.end), undefined);
 });
 
+test("python docstring un-escapes doubled backslashes (\\\\cdot -> \\cdot)", () => {
+  // Actual source contains `\\cdot` (two backslashes), as a user writes to keep
+  // Pylance happy about unsupported escape sequences.
+  const src = ["def f():", '    """net $r = q \\\\cdot p$"""', "    return 1"].join("\n");
+  const spans = spansFor(src, "python");
+  assert.equal(spans.length, 1);
+  assert.equal(spans[0]?.tex, "r = q \\cdot p");
+  // The source range still spans the original (doubled) text for the hover.
+  assert.equal(spans[0]?.raw, "r = q \\\\cdot p");
+});
+
+test("python raw docstring does NOT un-escape backslashes", () => {
+  const src = ["def f():", '    r"""$a \\\\ b$"""'].join("\n");
+  const spans = spansFor(src, "python");
+  assert.equal(spans.length, 1);
+  assert.equal(spans[0]?.tex, "a \\\\ b");
+});
+
+test("real # comment keeps \\\\ (a LaTeX line break must not be collapsed)", () => {
+  const src = "# $$a \\\\ b$$";
+  const spans = spansFor(src, "python");
+  assert.equal(spans.length, 1);
+  assert.equal(spans[0]?.tex, "a \\\\ b");
+});
+
+test("escaped display delimiters in a docstring decode then match", () => {
+  const src = ["def f():", '    """math \\\\[ a=b \\\\] done"""'].join("\n");
+  const spans = spansFor(src, "python");
+  assert.equal(spans.length, 1);
+  assert.equal(spans[0]?.display, true);
+  assert.equal(spans[0]?.tex, "a=b");
+});
+
+test("quadrupled backslash in docstring collapses to a LaTeX line break", () => {
+  // `\\\\\\\\` in the JS test string = eight backslashes in source = `\\\\` (four)
+  // ... which decodes pairwise to `\\` (two) = a genuine LaTeX line break.
+  const src = ["def f():", '    """$a \\\\\\\\ b$"""'].join("\n");
+  const spans = spansFor(src, "python");
+  assert.equal(spans.length, 1);
+  assert.equal(spans[0]?.tex, "a \\\\ b");
+});
+
 test("block comment JSDoc gutter is stripped from multi-line display math", () => {
   const src = ["/**", String.raw` * \[`, " *   a = b", String.raw` * \]`, " */"].join("\n");
   const spans = spansFor(src, "javascript");
