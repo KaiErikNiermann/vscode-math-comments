@@ -7,7 +7,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/appulsauce/vscode-math-comments.git"
+    "url": "https://github.com/KaiErikNiermann/vscode-math-comments.git"
   },
   "engines": {
     "vscode": "^1.85.0"
