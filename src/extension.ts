@@ -4,7 +4,7 @@ import { affectsConfig, readConfig, type MathCommentsConfig } from "./config.js"
 import { logger } from "./util/logger.js";
 import { RenderCache } from "./render/cache.js";
 import { LatexRenderer } from "./render/latexRenderer.js";
-import { checkToolchain } from "./render/toolchain.js";
+import { formatReport, validateConfig } from "./render/validation.js";
 import { MathHoverProvider } from "./hover/mathHoverProvider.js";
 
 function cacheDir(config: MathCommentsConfig, context: vscode.ExtensionContext): string {
@@ -33,18 +33,25 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push({ dispose: () => hoverRegistration.dispose() });
 
   const reportToolchain = async (interactive: boolean): Promise<void> => {
-    const status = await checkToolchain(config);
-    if (status.ok) {
-      logger.info(`Toolchain OK: ${status.checked.join(", ")}`);
+    const report = await validateConfig(config);
+    logger.info(`Configuration check:\n${formatReport(report)}`);
+
+    if (report.issues.length === 0) {
       if (interactive) {
-        void vscode.window.showInformationMessage(`Math in Comments: TeX toolchain OK (${status.checked.join(", ")}).`);
+        void vscode.window.showInformationMessage("Math in Comments: configuration OK — all tools and packages available.");
       }
       return;
     }
-    const message = `Math in Comments: missing tools — ${status.missing.join(", ")}. Math rendering will fail until they are installed.`;
-    logger.warn(message);
-    const choice = await vscode.window.showWarningMessage(message, "Show Log");
-    if (choice === "Show Log") {
+    const firstError = report.issues.find((i) => i.severity === "error");
+    if (!firstError && !interactive) {
+      // Warnings/info only: log quietly, don't nag on startup.
+      return;
+    }
+    const primary = firstError ?? report.issues[0];
+    const extra = report.issues.length > 1 ? ` (+${report.issues.length - 1} more)` : "";
+    const kind = firstError ? vscode.window.showWarningMessage : vscode.window.showInformationMessage;
+    const choice = await kind(`Math in Comments: ${primary?.title ?? "configuration issue"}${extra}.`, "Show Details");
+    if (choice === "Show Details") {
       logger.show();
     }
   };

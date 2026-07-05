@@ -35,7 +35,7 @@
       },
       {
         "command": "mathComments.checkToolchain",
-        "title": "Math in Comments: Check TeX Toolchain"
+        "title": "Math in Comments: Validate Toolchain & Configuration"
       },
       {
         "command": "mathComments.showLog",

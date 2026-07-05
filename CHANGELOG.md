@@ -14,3 +14,8 @@ Initial release.
 - Theme-aware glyph color; actionable error surfacing for missing packages /
   undefined commands and an incomplete toolchain.
 - Default engine `latex` (DVI → SVG via dvisvgm) — fast, crisp, no Ghostscript.
+- Configurable math font (`render.mathFont`) with curated presets (eulervm, …).
+- Un-escaping of doubled backslashes in escaped-string docs (Python docstrings).
+- Configuration validation: probes engine/converter binaries, engine↔format
+  coherence, and installed LaTeX packages (`kpsewhich`), each with a remedy.
+  Surfaced via `Math in Comments: Validate Toolchain & Configuration`.

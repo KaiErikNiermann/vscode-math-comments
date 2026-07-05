@@ -5,6 +5,9 @@ engine**. Put `$…$`, `$$…$$`, `\(…\)`, or `\[…\]` in a comment and hover
 see the math typeset as a crisp vector image in the hover popover — the same
 popover you get when hovering a function name.
 
+*It renders nothing itself — it drives the LaTeX toolchain already on your
+machine. See [Requirements](#requirements) for what to install.*
+
 ```ts
 // The Gaussian integral: $\int_{-\infty}^{\infty} e^{-x^2}\,dx = \sqrt{\pi}$
 function gaussian() { /* … */ }
@@ -32,22 +35,52 @@ Renders are cached on disk by content hash, so repeat hovers are instant.
 
 ## Requirements
 
-A working TeX installation on your `PATH`. By default the extension uses:
+> **This extension does not bundle or install a TeX distribution.** It has no
+> renderer of its own — it *surfaces* the LaTeX toolchain already installed on
+> your machine (the engine, `dvisvgm`/Ghostscript). You must install those
+> tools yourself; the extension shells out to them and shows the result. The
+> table below lists exactly what each configuration needs and where to get it.
 
-- **`latex`** (DVI route) + **`dvisvgm`** → SVG. This is fast, crisp, and needs
-  no Ghostscript. Recommended, and the default.
+### What your configuration needs
 
-Other engines are supported via the `mathComments.render.engine` setting:
+| If `render.engine` / `render.format` is… | You need on your `PATH`… |
+| --- | --- |
+| `latex` + `svg` **(default, recommended)** | `latex`, `dvisvgm` — **no Ghostscript** |
+| `pdflatex` / `lualatex` / `xelatex` + `svg` | that engine, `dvisvgm`, **and** `mutool` *or* Ghostscript **< 10.01** (newer `gs` dropped the API dvisvgm's PDF route uses) |
+| any PDF engine + `png` | that engine + **Ghostscript** (any modern version) |
+| `latex` + `png` | **unsupported** — `latex` emits DVI, PNG needs a PDF engine |
+| `custom` | whatever binaries your `render.recipe` steps invoke |
 
-- `pdflatex` / `lualatex` / `xelatex` produce PDF. Converting **PDF → SVG**
-  requires `dvisvgm` to be backed by **`mutool`** or **Ghostscript < 10.01**
-  (newer Ghostscript dropped the API dvisvgm uses). If you hit a dvisvgm error
-  about Ghostscript, either switch to the default `latex` engine or set
-  `mathComments.render.format` to `png` (PNG is rasterized via Ghostscript and
-  works with any modern version).
+Additionally, the `standalone` LaTeX class and every package in
+`render.packages` / `render.mathFont` / `render.preamble` must be installed in
+your TeX distribution.
 
-Run **`Math in Comments: Check TeX Toolchain`** from the command palette to
-verify your setup.
+### Validate your setup
+
+Run **`Math in Comments: Validate Toolchain & Configuration`** from the command
+palette. It checks — against *your* machine — that the engine and converters
+exist, that the engine/format combination is coherent, and that the required
+LaTeX packages are installed (via `kpsewhich`), then reports any problems with a
+concrete remedy. The same check runs on startup and only interrupts you if there
+is a hard error.
+
+### Installing the tools
+
+Pick a **TeX distribution** (provides `latex`/`pdflatex`/…, `dvisvgm`, and
+`kpsewhich`), plus **Ghostscript** and/or **mutool** only if your chosen route
+needs them (see the table above).
+
+| Platform | TeX distribution | Ghostscript | mutool |
+| --- | --- | --- | --- |
+| **Arch Linux** | `sudo pacman -S texlive-basic texlive-latex texlive-latexextra texlive-binextra` (`dvisvgm` is in `texlive-binextra`) | `sudo pacman -S ghostscript` | `sudo pacman -S mupdf-tools` |
+| **Debian/Ubuntu** | `sudo apt install texlive-latex-recommended texlive-latex-extra dvisvgm` | `sudo apt install ghostscript` | `sudo apt install mupdf-tools` |
+| **Fedora** | `sudo dnf install texlive-scheme-medium texlive-dvisvgm` | `sudo dnf install ghostscript` | `sudo dnf install mupdf` |
+| **macOS** | [MacTeX](https://tug.org/mactex/) (`brew install --cask mactex`) or the smaller [BasicTeX](https://tug.org/mactex/morepackages.html) | `brew install ghostscript` | `brew install mupdf-tools` |
+| **Windows** | [MiKTeX](https://miktex.org/) (installs missing packages on demand) or [TeX Live](https://tug.org/texlive/) | [Ghostscript](https://ghostscript.com/releases/gsdnld.html) | bundled with [MuPDF](https://mupdf.com/releases/) |
+
+Installing individual LaTeX packages: **TeX Live** → `tlmgr install <name>`;
+**MiKTeX** installs on demand (or via the MiKTeX Console); **MacTeX** includes
+`tlmgr`. On the default `latex`+`svg` route you do **not** need Ghostscript.
 
 ## Settings
 
@@ -116,7 +149,9 @@ relevant setting. Full logs are in the **Math in Comments** output channel
 
 ## Commands
 
-- `Math in Comments: Check TeX Toolchain`
+- `Math in Comments: Validate Toolchain & Configuration` — checks the engine,
+  converters, engine/format coherence, and required LaTeX packages against your
+  machine, reporting each problem with a remedy.
 - `Math in Comments: Clear Render Cache`
 - `Math in Comments: Show Log`
 

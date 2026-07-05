@@ -21,6 +21,38 @@ const MATH_FONT_PRESETS: Readonly<Record<string, readonly string[]>> = {
   concrete: [String.raw`\usepackage{ccfonts}`, String.raw`\usepackage{eulervm}`],
 };
 
+/**
+ * Extract package names from `\usepackage[...]{a,b}` lines without a regex
+ * (avoids backtracking risk on user-supplied preamble). Options in `[...]` are
+ * skipped by locating the `{...}` group after each `\usepackage`.
+ */
+export function usepackageNames(lines: readonly string[]): string[] {
+  const names: string[] = [];
+  for (const line of lines) {
+    let idx = line.indexOf(String.raw`\usepackage`);
+    while (idx !== -1) {
+      const open = line.indexOf("{", idx);
+      const close = open === -1 ? -1 : line.indexOf("}", open);
+      if (close === -1) {
+        break;
+      }
+      for (const name of line.slice(open + 1, close).split(",")) {
+        const trimmed = name.trim();
+        if (trimmed.length > 0) {
+          names.push(trimmed);
+        }
+      }
+      idx = line.indexOf(String.raw`\usepackage`, close);
+    }
+  }
+  return names;
+}
+
+/** Package names required by the configured math font (for validation). */
+export function mathFontPackages(value: string): readonly string[] {
+  return usepackageNames(mathFontPreamble(value));
+}
+
 /** Preamble lines that select the configured math font (empty for default). */
 export function mathFontPreamble(value: string): readonly string[] {
   const key = value.trim().toLowerCase();
