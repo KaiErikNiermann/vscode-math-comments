@@ -26,7 +26,10 @@ export function far() {}
 // and seven lines later, another lonely $$ delimiter
 export function apart() {}
 
-// Currency, not math: it costs $5 today and $10 tomorrow (no render).
+// Currency, not math: it costs $5 today and $10 tomorrow (reads as prose, so no render).
 export const price = 15;
 
-// String literal, not a comment: const s = "$x^2$" — nothing renders there.
+// Math in a string literal below is code, not a comment — nothing renders there:
+export const notAComment = "$x^2$";
+
+// Template interpolation is not math either: `${price}` and `${notAComment}`.

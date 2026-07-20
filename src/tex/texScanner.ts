@@ -20,8 +20,12 @@ interface Opener {
   readonly openLen: number;
   /** Whether the closing delimiter respects backslash escaping (the `$` family). */
   readonly dollar: boolean;
-  /** Inline `$`/`\(` math may not span lines; display may. */
-  readonly singleLine: boolean;
+  /**
+   * Whether a multi-line span needs to look like math to be accepted. Only the
+   * ambiguous single `$` sets this — `\(`, `\[` and `$$` are explicit enough
+   * that wrapping across lines is always legitimate.
+   */
+  readonly guardMultiline: boolean;
 }
 
 /** Count consecutive backslashes immediately preceding `i`. */
@@ -47,16 +51,20 @@ function openerAt(text: string, i: number): Opener | null {
       return null;
     }
     if (text.startsWith("$$", i)) {
-      return { close: "$$", display: true, openLen: 2, dollar: true, singleLine: false };
+      return { close: "$$", display: true, openLen: 2, dollar: true, guardMultiline: false };
     }
-    return { close: "$", display: false, openLen: 1, dollar: true, singleLine: true };
+    if (text[i + 1] === "{") {
+      // `${…}` is template-literal / shell interpolation, not math.
+      return null;
+    }
+    return { close: "$", display: false, openLen: 1, dollar: true, guardMultiline: true };
   }
   if (ch === "\\") {
     if (text.startsWith(String.raw`\[`, i)) {
-      return { close: String.raw`\]`, display: true, openLen: 2, dollar: false, singleLine: false };
+      return { close: String.raw`\]`, display: true, openLen: 2, dollar: false, guardMultiline: false };
     }
     if (text.startsWith(String.raw`\(`, i)) {
-      return { close: String.raw`\)`, display: false, openLen: 2, dollar: false, singleLine: true };
+      return { close: String.raw`\)`, display: false, openLen: 2, dollar: false, guardMultiline: false };
     }
   }
   return null;
@@ -79,12 +87,46 @@ function findClose(text: string, from: number, opener: Opener): number {
       j = at + 2;
       continue;
     }
+    // `${` opens an interpolation — never treat it as our closing delimiter.
+    if (opener.close === "$" && text[at + 1] === "{") {
+      j = at + 1;
+      continue;
+    }
     return at;
   }
   return -1;
 }
 
 const GUTTER = /^\s*(?:\/\/+|#+|--+|\*+|;+)[ \t]?/u;
+
+/** A paragraph break — one math expression never contains a blank line. */
+const BLANK_LINE = /\n[ \t]*\n/u;
+/** Characters that mark content as LaTeX rather than prose. */
+const LATEX_SIGNAL = /[\\^_{}=]/u;
+const MAX_WRAPPED_LINES = 4;
+
+/**
+ * Whether a single-`$` span is plausibly math rather than two unrelated `$`
+ * signs (currency) pairing across prose. Docstrings wrap math across lines
+ * constantly, so newlines alone cannot disqualify a span — instead the content
+ * must either carry a LaTeX marker or not read as prose. Bare symbols and
+ * intervals (`n`, `1.0`, `[0,1]`) stay valid; `5 today and ` does not.
+ */
+function isPlausibleMath(inner: string): boolean {
+  if (inner.includes("\n")) {
+    if (BLANK_LINE.test(inner)) {
+      return false;
+    }
+    if ((inner.match(/\n/gu) ?? []).length > MAX_WRAPPED_LINES) {
+      return false;
+    }
+  }
+  if (LATEX_SIGNAL.test(inner)) {
+    return true;
+  }
+  // No LaTeX markers: reject only if it reads as running prose.
+  return (inner.match(/[A-Za-z]{2,}/gu) ?? []).length < 2;
+}
 
 /**
  * Strip per-line comment gutters (`*`, `//`, `#`, `--`) from continuation
@@ -161,9 +203,9 @@ function scanRegion(region: CommentRegion, out: TexSpan[]): void {
       continue;
     }
     const inner = text.slice(innerStart, closeAt);
-    if (opener.singleLine && inner.includes("\n")) {
-      // Inline math that spans lines is almost always a false match (e.g. two
-      // currency `$` signs across lines) — skip this opener and continue.
+    if (opener.guardMultiline && !isPlausibleMath(inner)) {
+      // Two unrelated `$` signs pairing across prose (e.g. currency) — skip
+      // this opener and keep scanning.
       j += opener.openLen;
       continue;
     }

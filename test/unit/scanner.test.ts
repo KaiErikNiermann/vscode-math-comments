@@ -118,6 +118,65 @@ test("quadrupled backslash in docstring collapses to a LaTeX line break", () => 
   assert.equal(spans[0]?.tex, "a \\\\ b");
 });
 
+test("a non-docstring triple-quoted string (HTML/JS template) is not scanned", () => {
+  // Regression: `_INDEX = """<html>…"""` is a template blob, not documentation.
+  // Its JS `${…}` interpolations must not be mistaken for `$…$` math.
+  const src = '_INDEX = """<div class="${c.mark}">${esc(c.name)}</div>${tail}"""';
+  const spans = spansFor(src, "python");
+  assert.equal(spans.length, 0);
+});
+
+test("a real docstring is still scanned even when indented or raw-prefixed", () => {
+  const plain = ["def f():", '    """area $a = b$"""'].join("\n");
+  assert.equal(spansFor(plain, "python").length, 1);
+  const raw = ["def f():", '    r"""det $\\det(A) = 0$"""'].join("\n");
+  assert.equal(spansFor(raw, "python").length, 1);
+});
+
+test("${…} interpolation is not math, even inside a real docstring", () => {
+  const src = ["def f():", '    """Set ${HOME} then ${PATH} before running."""'].join("\n");
+  const spans = spansFor(src, "python");
+  assert.equal(spans.length, 0);
+});
+
+test("inline math wrapped across lines is captured", () => {
+  // Regression: docstrings wrap math to fit line limits; the old rule rejected
+  // any newline, losing the real math AND pairing the stray delimiters.
+  const src = ["def f():", '    """rate $x = a +', '    b$ done."""'].join("\n");
+  const spans = spansFor(src, "python");
+  assert.equal(spans.length, 1);
+  assert.equal(spans[0]?.tex, "x = a +\n    b");
+});
+
+test("two wrapped equations in a row pair correctly (no prose swallowed)", () => {
+  const src = ["def f():", '    """$x =', '    1$, with $y =', '    2$."""'].join("\n");
+  const spans = spansFor(src, "python");
+  assert.equal(spans.length, 2);
+  assert.equal(spans[0]?.tex, "x =\n    1");
+  assert.equal(spans[1]?.tex, "y =\n    2");
+});
+
+test("currency on one line reads as prose and is not math", () => {
+  const src = "// it costs $5 today and $10 tomorrow";
+  assert.equal(spansFor(src, "typescript").length, 0);
+});
+
+test("signal-less real math (symbols, numbers, intervals) is still accepted", () => {
+  // These carry no `\`, `^`, `_`, `{}` or `=` but are genuine math from real
+  // docstrings — the prose guard must not reject them.
+  for (const snippet of ["n", "1.0", "[0,1]", "[-1, 1]", "X", "1/N"]) {
+    const spans = spansFor(`// value $${snippet}$ here`, "typescript");
+    assert.equal(spans.length, 1, `expected ${snippet} to be math`);
+    assert.equal(spans[0]?.tex, snippet);
+  }
+});
+
+test("a blank line inside a candidate span rejects it as math", () => {
+  const src = ["def f():", '    """$x = 1', "", '    y = 2$"""'].join("\n");
+  const spans = spansFor(src, "python");
+  assert.equal(spans.length, 0);
+});
+
 test("block comment JSDoc gutter is stripped from multi-line display math", () => {
   const src = ["/**", String.raw` * \[`, " *   a = b", String.raw` * \]`, " */"].join("\n");
   const spans = spansFor(src, "javascript");

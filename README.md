@@ -179,8 +179,16 @@ un-escaping applies *only* to string-literal docs; in real comments (`#`, `//`,
 - Comment detection is delimiter-based, not a full parse. Nested block comments
   (Rust/Swift) and exotic string literals (raw strings, regex literals) are
   approximated. A tree-sitter backend is a planned robustness upgrade.
-- Inline `$…$` / `\(…\)` math may not span lines (this avoids false matches from
-  currency like `$5 … $10`). Use `$$…$$` or `\[…\]` for multi-line display math.
+- Inline `$…$` may wrap across lines (docstrings do this constantly), but a
+  candidate span is rejected when it reads as prose rather than math — so
+  currency like `$5 today and $10` does not render. Content carrying a LaTeX
+  marker (`\`, `^`, `_`, `{}`, `=`) is always accepted, as are bare symbols and
+  intervals (`$n$`, `$1.0$`, `$[0,1]$`). Spans containing a blank line, or
+  wrapping over more than four lines, are not treated as one expression.
+- `${…}` is treated as template/shell interpolation, never as math.
+- Only triple-quoted strings in **documentation position** (the first thing on
+  their line) are scanned. A template blob such as `_INDEX = """<html>…"""` is
+  data, not documentation, and is skipped.
 
 ## License
 

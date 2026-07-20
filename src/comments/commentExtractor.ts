@@ -109,6 +109,25 @@ function hasRawPrefix(text: string, openStart: number, rawChars: readonly string
   return [...prefix].some((c) => rawChars.includes(c));
 }
 
+/**
+ * Whether an escaped-string opening is in *documentation* position — the first
+ * thing on its line, modulo indentation and a string prefix. Real docstrings
+ * always are; `_INDEX = """<html>…"""` (an HTML/SQL/JS template blob) is not,
+ * and must not be scanned for math.
+ */
+function isDocstringPosition(text: string, openStart: number): boolean {
+  let j = openStart - 1;
+  let prefix = 0;
+  while (j >= 0 && prefix < 2 && STRING_PREFIX_CHARS.has(text[j] ?? "")) {
+    j -= 1;
+    prefix += 1;
+  }
+  while (j >= 0 && (text[j] === " " || text[j] === "\t")) {
+    j -= 1;
+  }
+  return j < 0 || text[j] === "\n";
+}
+
 /** Resolve the escape policy for a block region given its opening token. */
 function blockEscapePolicy(text: string, openStart: number, open: string, syntax: CommentSyntax): EscapePolicy {
   if (!syntax.escapedStringOpens?.includes(open)) {
@@ -166,13 +185,20 @@ export function extractComments(text: string, syntax: CommentSyntax): CommentReg
       continue;
     }
     // block comment
+    const open = match.open ?? "";
     const close = match.close ?? "";
     const contentStart = i + match.length;
     const closeAt = close.length > 0 ? text.indexOf(close, contentStart) : -1;
     const contentEnd = closeAt === -1 ? text.length : closeAt;
-    const escape = blockEscapePolicy(text, i, match.open ?? "", syntax);
+    const next = closeAt === -1 ? text.length : closeAt + close.length;
+    if ((syntax.escapedStringOpens?.includes(open) ?? false) && !isDocstringPosition(text, i)) {
+      // A plain multi-line string (HTML/SQL/JS template), not documentation.
+      i = next;
+      continue;
+    }
+    const escape = blockEscapePolicy(text, i, open, syntax);
     regions.push({ start: contentStart, end: contentEnd, text: text.slice(contentStart, contentEnd), escape });
-    i = closeAt === -1 ? text.length : closeAt + close.length;
+    i = next;
   }
   return regions;
 }
